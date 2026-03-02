@@ -1,0 +1,53 @@
+# Ignore build directories
+build/
+*/build/
+debug/
+release/
+GeneratedFiles/
+
+# Qt Creator / Qt build files
+*.pro.user
+*.pro.user.*
+*.qmake.stash
+object_script.*
+
+# Qt generated files
+moc_*.cpp
+moc_*.h
+ui_*.h
+qrc_*.cpp
+uic_*.h
+
+# Makefiles, build artifacts
+Makefile*
+*.o
+*.obj
+*.so
+*.a
+*.lib
+
+# Binaries
+*.exe
+*.dll
+*.pdb
+
+# IDEs
+.vscode/
+.idea/
+*.iml
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs, temp
+*.log
+*.tmp
+*.swp
+*.swo
+*~
+
+# Misc
+*.user
+*.user.*
+*.autosave
