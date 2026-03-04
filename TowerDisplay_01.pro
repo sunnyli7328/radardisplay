@@ -24,18 +24,18 @@ SOURCES += \
     main.cpp \
     mainwindow.cpp \
     parametersetdlg.cpp \
+    polarscanwidget.cpp \
     qcustomplot.cpp \
-    radarcommunicationmodule.cpp \
-    radarview.cpp
+    radarcommunicationmodule.cpp
 
 HEADERS += \
     appconfig.h \
     common.h \
     mainwindow.h \
     parametersetdlg.h \
+    polarscanwidget.h \
     qcustomplot.h \
     radarcommunicationmodule.h \
-    radarview.h \
     struct.h
 
 FORMS += \

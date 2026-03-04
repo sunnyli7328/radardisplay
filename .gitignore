@@ -1,54 +1,102 @@
-# Ignore build directories
+# ============================================================================
+# Qt Build System
+# ============================================================================
 build/
 */build/
 debug/
+*/debug/
 release/
+*/release/
 GeneratedFiles/
+*/GeneratedFiles/
 
 # Qt Creator / Qt build files
 *.pro.user
 *.pro.user.*
+*.pro.shared
 *.qmake.stash
-object_script.*
 
 # Qt generated files
 moc_*.cpp
 moc_*.h
+moc_*.h.bak
 ui_*.h
 qrc_*.cpp
 uic_*.h
 
-# Makefiles, build artifacts
-Makefile*
+# Object files
+object_script.*
 *.o
 *.obj
-*.so
-*.a
-*.lib
 
-# Binaries
+# ============================================================================
+# Compiler & Linker Generated Files
+# ============================================================================
+# MinGW/GCC artifacts
+*.a
+*.so
+*.so.*
+*.dylib
+
+# MSVC artifacts
+*.lib
+*.pdb
+*.ilk
+*.exp
+
+# ============================================================================
+# Executables & Libraries
+# ============================================================================
 *.exe
 *.dll
-*.pdb
+*.so
+*.dylib
+*.out
 
-# IDEs
+# ============================================================================
+# IDE & Editor Configuration
+# ============================================================================
 .vscode/
 .idea/
-*.iml
-
-# OS
 .DS_Store
-Thumbs.db
-
-# Logs, temp
-*.log
-*.tmp
+*.iml
 *.swp
 *.swo
 *~
+*.swn
+.settingsForDebugConsole
+.qtc_clangd/
 
-# Misc
-*.user
-*.user.*
+# Qt Creator
+.qtc_clangd/
+
+# ============================================================================
+# Operating System
+# ============================================================================
+Thumbs.db
+.DS_Store
+desktop.ini
+
+# ============================================================================
+# Temporary & Log Files
+# ============================================================================
+*.log
+*.tmp
+*.bak
 *.autosave
-  
+*.temp
+*.swp
+*.backup
+
+# ============================================================================
+# CMake (if used in future)
+# ============================================================================
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+*.cmake
+
+# ============================================================================
+# Misc
+# ============================================================================
+.qmake.stash

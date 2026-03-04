@@ -2,16 +2,32 @@
 #include "mainwindow.h"
 #include "ui_mainwindow.h"
 #include "radarcommunicationmodule.h"
+#include "parametersetdlg.h"
+#include "polarscanwidget.h"
+#include <cmath>
+
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
+
+
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent), ui(new Ui::MainWindow) {
     ui->setupUi(this);
+
+    // read saved parameters so the view is initialized correctly
+    AppConfig::readConfig();
 
     resize(1600, 900); // 16:9 宽屏布局
 
     InitTargetTable();
     InitRadar();
     InitBScan();
+    InitPScan();
+
+    // apply the configured B scan ranges immediately
+    DrawRangeLine(0, 0);
 
 
 }
@@ -389,8 +405,54 @@ void MainWindow::DrawRangeLine(int num, float r)
 
 }
 
-void MainWindow::on_configBtn_clicked()
+void MainWindow::InitPScan()
 {
+    // Create and setup polar scan widget
+    pPolarScanWidget = new PolarScanWidget(nullptr);
+    pPolarScanWidget->setMaxDistance(5000.0);
 
+    // Replace the customPlotP in stackedWidget with PolarScanWidget
+    // Remove old customPlotP widget
+    if (ui->stackedWidget->widget(1) == ui->customPlotP) {
+        ui->stackedWidget->removeWidget(ui->customPlotP);
+        ui->customPlotP->hide();
+    }
+
+    // Add the new PolarScanWidget at index 1
+    ui->stackedWidget->insertWidget(1, pPolarScanWidget);
 }
 
+
+void MainWindow::DrawPolarGrid()
+{
+    // Polar grid drawing is now handled by PolarScanWidget
+    // This function is kept for compatibility but does nothing
+}
+
+
+void MainWindow::slotPPIShowMenuP(const QPoint &pos)
+{
+    // Right-click menu is now handled by PolarScanWidget
+    // This function is kept for compatibility but does nothing
+}
+
+
+
+void MainWindow::on_configBtn_clicked()
+{
+    // open the parameter set dialog and update configuration
+    parameterSetDlg dlg(this);
+    // dialog will use default values (all 0) from constructor
+    // connect to receive updates
+    connect(&dlg, &parameterSetDlg::bRangeUpdated, this, [this](int start, int stop){
+        // update config already done in dialog; just refresh the view
+        Q_UNUSED(stop);
+        DrawRangeLine(0, 0);
+    });
+    connect(&dlg, &parameterSetDlg::azRangeUpdated, this, [this](int azStart, int azStop){
+        Q_UNUSED(azStart);
+        Q_UNUSED(azStop);
+        DrawRangeLine(0, 0);
+    });
+    dlg.exec();
+}

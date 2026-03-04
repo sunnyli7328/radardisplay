@@ -8,6 +8,7 @@
 #include "pscopewidget.h"
 #include "radarcommunicationmodule.h"
 #include "radardisplaywidget.h"
+#include "polarscanwidget.h"
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
@@ -29,18 +30,21 @@ public:
     void       InitRadar();
     void       InitTargetTable();//创建表格
     void       InitBScan();
+    void       InitPScan();  // Initialize P-scan (PPI) display
 
 
     // BScopeWidget                        *bScopeWidget;//B显绘画widget
     // PScopeWidget                        *pScopeWidget;//P显绘画widget
 private:
     void DrawRangeLine(int num, float r);
+    void DrawPolarGrid();  // Draw concentric circles and azimuth lines for P-scan
 
 public slots:
 
     void UpdateConfig();
 
     void slotPPIShowMenuB(const QPoint &pos);
+    void slotPPIShowMenuP(const QPoint &pos);  // Right-click menu for P-scan
 
 private slots:
 
@@ -57,8 +61,9 @@ private:
     Ui::MainWindow *ui;
     void setupMockData();
 
-    QThread                   radarThread_;
-    RadarCommunicationModule* pRadarCommunicationModule_ = nullptr;
+    QThread                     radarThread_;
+    RadarCommunicationModule*   pRadarCommunicationModule_ = nullptr;
+    PolarScanWidget*            pPolarScanWidget = nullptr;
 
 };
 #endif // MAINWINDOW_H

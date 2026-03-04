@@ -72,10 +72,11 @@ int AppConfig::N_s = 0;                   //短码点数
 int AppConfig::daita_R = 0;               //距离分辨率（m）
 int AppConfig::R0_l = 0;                  //长码起始距离（m）
 
+// default B-scan range: azimuth 0-360, distance 0-5000
 int AppConfig::B_AZ_start = 0;            //
-int AppConfig::B_AZ_stop = 0;            //
+int AppConfig::B_AZ_stop = 360;           //
 int AppConfig::B_dis_start = 0;            //
-int AppConfig::B_dis_stop = 0;            //
+int AppConfig::B_dis_stop = 5000;         //
 
 float AppConfig::Track_azimuth_range = 6.5;            //
 float AppConfig::Track_distance_range = 200.0;            //
@@ -146,10 +147,12 @@ void AppConfig::readConfig()
     AppConfig::daita_R = set.value("daita_R", AppConfig::daita_R).toInt();
     AppConfig::R0_l = set.value("R0_l", AppConfig::R0_l).toInt();
     //
-    AppConfig::B_AZ_start = set.value("B_AZ_start", AppConfig::B_AZ_start).toInt();
-    AppConfig::B_AZ_stop = set.value("B_AZ_stop", AppConfig::B_AZ_stop).toInt();
-    AppConfig::B_dis_start = set.value("B_dis_start", AppConfig::B_dis_start).toInt();
-    AppConfig::B_dis_stop = set.value("B_dis_stop", AppConfig::B_dis_stop).toInt();
+    // B-range values are intentionally not loaded from persistent storage;
+    // they should default to their hard-coded initial values each run.
+    // AppConfig::B_AZ_start = set.value("B_AZ_start", AppConfig::B_AZ_start).toInt();
+    // AppConfig::B_AZ_stop = set.value("B_AZ_stop", AppConfig::B_AZ_stop).toInt();
+    // AppConfig::B_dis_start = set.value("B_dis_start", AppConfig::B_dis_start).toInt();
+    // AppConfig::B_dis_stop = set.value("B_dis_stop", AppConfig::B_dis_stop).toInt();
 
     AppConfig::Course = set.value("Course", AppConfig::Course).toBool();
 
@@ -276,10 +279,11 @@ void AppConfig::writeConfig()
     set.setValue("daita_R", AppConfig::daita_R);
     set.setValue("R0_l", AppConfig::R0_l);
     //
-    set.setValue("B_AZ_start", AppConfig::B_AZ_start);
-    set.setValue("B_AZ_stop", AppConfig::B_AZ_stop);
-    set.setValue("B_dis_start", AppConfig::B_dis_start);
-    set.setValue("B_dis_stop", AppConfig::B_dis_stop);
+    // B-range values are not written to configuration to prevent persistence across launches
+    // set.setValue("B_AZ_start", AppConfig::B_AZ_start);
+    // set.setValue("B_AZ_stop", AppConfig::B_AZ_stop);
+    // set.setValue("B_dis_start", AppConfig::B_dis_start);
+    // set.setValue("B_dis_stop", AppConfig::B_dis_stop);
 
     set.setValue("Course", AppConfig::Course);
 
@@ -396,4 +400,3 @@ bool AppConfig::checkIniFile(const QString &iniFile)
 
     return true;
 }
-

@@ -6,14 +6,14 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>591</width>
-    <height>312</height>
+    <width>603</width>
+    <height>288</height>
    </rect>
   </property>
   <property name="windowTitle">
-   <string>Dialog</string>
+   <string>量程设置</string>
   </property>
-  <widget class="QWidget" name="">
+  <widget class="QWidget" name="layoutWidget">
    <property name="geometry">
     <rect>
      <x>0</x>
@@ -24,11 +24,11 @@
    </property>
    <layout class="QVBoxLayout" name="verticalLayout"/>
   </widget>
-  <widget class="QWidget" name="">
+  <widget class="QWidget" name="layoutWidget">
    <property name="geometry">
     <rect>
-     <x>8</x>
-     <y>270</y>
+     <x>20</x>
+     <y>250</y>
      <width>571</width>
      <height>26</height>
     </rect>
@@ -75,8 +75,8 @@
     <rect>
      <x>10</x>
      <y>20</y>
-     <width>571</width>
-     <height>231</height>
+     <width>581</width>
+     <height>211</height>
     </rect>
    </property>
    <layout class="QHBoxLayout" name="horizontalLayout_2">
@@ -135,7 +135,7 @@
        <property name="geometry">
         <rect>
          <x>20</x>
-         <y>130</y>
+         <y>120</y>
          <width>54</width>
          <height>16</height>
         </rect>
@@ -148,7 +148,7 @@
        <property name="geometry">
         <rect>
          <x>80</x>
-         <y>130</y>
+         <y>120</y>
          <width>181</width>
          <height>22</height>
         </rect>
@@ -158,7 +158,7 @@
        <property name="geometry">
         <rect>
          <x>20</x>
-         <y>170</y>
+         <y>160</y>
          <width>54</width>
          <height>16</height>
         </rect>
@@ -171,116 +171,64 @@
        <property name="geometry">
         <rect>
          <x>80</x>
-         <y>170</y>
+         <y>160</y>
          <width>181</width>
          <height>22</height>
         </rect>
        </property>
       </widget>
-      <widget class="QGroupBox" name="groupBox_2">
+     </widget>
+    </item>
+    <item>
+     <widget class="QGroupBox" name="groupBox_2">
+      <property name="title">
+       <string>P显设置</string>
+      </property>
+      <widget class="QSpinBox" name="spinBox_9">
        <property name="geometry">
         <rect>
-         <x>290</x>
-         <y>0</y>
-         <width>281</width>
-         <height>229</height>
+         <x>79</x>
+         <y>41</y>
+         <width>181</width>
+         <height>20</height>
         </rect>
        </property>
-       <property name="title">
-        <string>P显设置</string>
+      </widget>
+      <widget class="QLabel" name="label_9">
+       <property name="geometry">
+        <rect>
+         <x>21</x>
+         <y>41</y>
+         <width>60</width>
+         <height>16</height>
+        </rect>
        </property>
-       <widget class="QSpinBox" name="spinBox_9">
-        <property name="geometry">
-         <rect>
-          <x>79</x>
-          <y>41</y>
-          <width>181</width>
-          <height>20</height>
-         </rect>
-        </property>
-       </widget>
-       <widget class="QLabel" name="label_9">
-        <property name="geometry">
-         <rect>
-          <x>21</x>
-          <y>41</y>
-          <width>60</width>
-          <height>16</height>
-         </rect>
-        </property>
-        <property name="text">
-         <string>距离起始：</string>
-        </property>
-       </widget>
-       <widget class="QLabel" name="label_10">
-        <property name="geometry">
-         <rect>
-          <x>20</x>
-          <y>80</y>
-          <width>54</width>
-          <height>16</height>
-         </rect>
-        </property>
-        <property name="text">
-         <string>距离截止：</string>
-        </property>
-       </widget>
-       <widget class="QSpinBox" name="spinBox_10">
-        <property name="geometry">
-         <rect>
-          <x>80</x>
-          <y>80</y>
-          <width>181</width>
-          <height>22</height>
-         </rect>
-        </property>
-       </widget>
-       <widget class="QLabel" name="label_11">
-        <property name="geometry">
-         <rect>
-          <x>20</x>
-          <y>130</y>
-          <width>54</width>
-          <height>16</height>
-         </rect>
-        </property>
-        <property name="text">
-         <string>方位起始：</string>
-        </property>
-       </widget>
-       <widget class="QSpinBox" name="spinBox_11">
-        <property name="geometry">
-         <rect>
-          <x>80</x>
-          <y>130</y>
-          <width>181</width>
-          <height>22</height>
-         </rect>
-        </property>
-       </widget>
-       <widget class="QLabel" name="label_12">
-        <property name="geometry">
-         <rect>
-          <x>20</x>
-          <y>170</y>
-          <width>54</width>
-          <height>16</height>
-         </rect>
-        </property>
-        <property name="text">
-         <string>方位截止：</string>
-        </property>
-       </widget>
-       <widget class="QSpinBox" name="spinBox_12">
-        <property name="geometry">
-         <rect>
-          <x>80</x>
-          <y>170</y>
-          <width>181</width>
-          <height>22</height>
-         </rect>
-        </property>
-       </widget>
+       <property name="text">
+        <string>距离起始：</string>
+       </property>
+      </widget>
+      <widget class="QLabel" name="label_10">
+       <property name="geometry">
+        <rect>
+         <x>20</x>
+         <y>80</y>
+         <width>54</width>
+         <height>16</height>
+        </rect>
+       </property>
+       <property name="text">
+        <string>距离截止：</string>
+       </property>
+      </widget>
+      <widget class="QSpinBox" name="spinBox_10">
+       <property name="geometry">
+        <rect>
+         <x>80</x>
+         <y>80</y>
+         <width>181</width>
+         <height>22</height>
+        </rect>
+       </property>
       </widget>
      </widget>
     </item>

@@ -72,11 +72,13 @@ void RadarView::paintEvent(QPaintEvent *) {
             bool isOutermost = (i == totalSteps);
             // 设置线条样式：主刻度实线/深色，子刻度虚线/浅色
             if (isMainCircle) {
-                QPen pen(QColor(0, 204, 255, 142), 1.5, Qt::SolidLine);
+                QPen pen(QColor(255, 255, 255, 255), 1.5, Qt::SolidLine);
+                //QPen pen(QColor(0, 204, 255, 142), 1.5, Qt::SolidLine);
                 pen.setCosmetic(true); // 关键：线条宽度不随缩放改变
                 p.setPen(pen);
             } else {
-                QPen pen(QColor(0, 204, 255, 200), 1.0, Qt::DotLine);
+                QPen pen(QColor(255, 255, 255, 255), 1.0, Qt::DotLine);
+                //QPen pen(QColor(0, 204, 255, 200), 1.0, Qt::DotLine);
                 pen.setCosmetic(true);
                 p.setPen(pen);
             }
@@ -97,7 +99,7 @@ void RadarView::paintEvent(QPaintEvent *) {
                 // 绘制背景由暗色衬托，防止文字与雷达回波重叠（可选）
                 // p.setPen(Qt::black); ...
 
-                p.setPen(QColor(0,204,255,200));
+                p.setPen(QColor(255,255,255,255));
                 // 调整文字位置微调 (y轴向上偏移)
                 p.drawText(QRectF(-30, -15, 60, 15), Qt::AlignCenter, QString::number(currentValue, 'f', 0));
                 p.restore();
@@ -106,8 +108,8 @@ void RadarView::paintEvent(QPaintEvent *) {
         }
 
     //刻度指针与方位标签
-    p.setPen(QPen(QColor(0,204,255,200),1.5,Qt::SolidLine));
-
+   // p.setPen(QPen(QColor(0,204,255,200),1.5,Qt::SolidLine));
+    p.setPen(QPen(QColor(255,255,255,255),1.5,Qt::SolidLine));
     for (int i = 0; i<12; i++)
     {
         p.save(); // 1. 保存当前坐标状态
@@ -146,7 +148,8 @@ void RadarView::paintEvent(QPaintEvent *) {
         p.drawLine(QPoint(0,radius-5), QPoint(0,radius));
     }
 
-    p.setPen(QPen(QColor(0,204,255,200),0.2,Qt::SolidLine));
+    //p.setPen(QPen(QColor(0,204,255,200),0.2,Qt::SolidLine));
+    p.setPen(QPen(QColor(255,255,255,255),0.2,Qt::SolidLine));
 
     for(int j = 0; j<6; j++)
     {
