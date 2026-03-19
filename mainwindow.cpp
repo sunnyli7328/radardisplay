@@ -456,3 +456,9 @@ void MainWindow::on_configBtn_clicked()
     });
     dlg.exec();
 }
+
+void MainWindow::on_workmodeBtn_clicked()
+{
+
+}
+
