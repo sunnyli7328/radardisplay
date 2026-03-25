@@ -26,7 +26,8 @@ SOURCES += \
     parametersetdlg.cpp \
     polarscanwidget.cpp \
     qcustomplot.cpp \
-    radarcommunicationmodule.cpp
+    radarcommunicationmodule.cpp \
+    slotphase.cpp
 
 HEADERS += \
     appconfig.h \
@@ -36,11 +37,13 @@ HEADERS += \
     polarscanwidget.h \
     qcustomplot.h \
     radarcommunicationmodule.h \
+    slotphase.h \
     struct.h
 
 FORMS += \
     mainwindow.ui \
-    parametersetdialog.ui
+    parametersetdialog.ui \
+    slotphase.ui
 
 nx: target.path = /tmp/$${TARGET}/bin
 else: unix:!android: target.path = /opt/$${TARGET}/bin

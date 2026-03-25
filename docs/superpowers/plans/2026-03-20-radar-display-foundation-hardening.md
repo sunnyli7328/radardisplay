@@ -1,0 +1,766 @@
+# Radar Display Foundation Hardening Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Stabilize the radar display application's next development phase by separating communication, frame preparation, display coordination, and operator feedback without changing the Qt 5.12 + qmake stack.
+
+**Architecture:** Keep the existing `QMainWindow` + `.ui` application structure, but stop letting `MainWindow` and the UDP module directly own every concern. Introduce a small shared radar-frame model, a focused adapter layer from raw datagrams to display-ready snapshots, and a lightweight display-state controller that both B-scan and P-scan consume. Use Qt-native mechanisms only: `QObject`, signals/slots, `QVector`, `QTimer`, `QLabel`, `QSettings`, and standalone qmake-based Qt Test targets for pure logic where it makes sense.
+
+**Tech Stack:** Qt 5.12 Widgets, qmake, C++17, QUdpSocket, QThread, QCustomPlot, custom `PolarScanWidget`, QSettings, Qt Test
+
+---
+
+## File Structure
+
+**Create**
+- `D:/Workspace/Company/Tower/radardisplay/radarframe.h`
+  Shared data structures for raw datagram metadata, parsed target snapshots, and display-ready frame content used by both B-scan and P-scan.
+- `D:/Workspace/Company/Tower/radardisplay/radarframeadapter.h`
+  Public adapter API that turns raw UDP payloads into `RadarFrame` objects without depending on widgets.
+- `D:/Workspace/Company/Tower/radardisplay/radarframeadapter.cpp`
+  Minimal parsing, validation, defaulting, and frame-building implementation.
+- `D:/Workspace/Company/Tower/radardisplay/displaystatecontroller.h`
+  Narrow controller for active view, reset behavior, and selected target id.
+- `D:/Workspace/Company/Tower/radardisplay/displaystatecontroller.cpp`
+  Implementation of display-state transitions with no widget painting logic.
+- `D:/Workspace/Company/Tower/radardisplay/tests/radarframeadapter_test.cpp`
+  Qt Test coverage for frame-building rules, malformed input handling, and deterministic defaults.
+- `D:/Workspace/Company/Tower/radardisplay/tests/radarframeadapter_test.pro`
+  Standalone qmake Qt Test project for the frame adapter.
+- `D:/Workspace/Company/Tower/radardisplay/tests/displaystatecontroller_test.cpp`
+  Qt Test coverage for display switching, reset requests, and selection retention rules.
+- `D:/Workspace/Company/Tower/radardisplay/tests/displaystatecontroller_test.pro`
+  Standalone qmake Qt Test project for the display-state controller.
+- `D:/Workspace/Company/Tower/radardisplay/docs/display-foundation-checklist.md`
+  Manual verification checklist for communication state, display updates, configuration behavior, and shutdown.
+
+**Modify**
+- `D:/Workspace/Company/Tower/radardisplay/TowerDisplay_01.pro`
+  Register new headers and sources for the application target only. Do not fold test projects into the main app target.
+- `D:/Workspace/Company/Tower/radardisplay/radarcommunicationmodule.h`
+  Tighten signal signatures and add explicit lifecycle helpers needed for safe worker-thread use.
+- `D:/Workspace/Company/Tower/radardisplay/radarcommunicationmodule.cpp`
+  Make UDP startup, ready-read, and teardown explicit and safe; emit raw payloads in a display-consumable contract.
+- `D:/Workspace/Company/Tower/radardisplay/mainwindow.h`
+  Replace ad hoc display coordination with clearer members for frame state, display control, and status feedback.
+- `D:/Workspace/Company/Tower/radardisplay/mainwindow.cpp`
+  Consume `RadarFrame`, update B/P displays from one source of truth, surface bind status, and keep thread shutdown stable.
+- `D:/Workspace/Company/Tower/radardisplay/mainwindow.ui`
+  Add only the smallest operator-facing status affordance needed for communication and display state clarity.
+- `D:/Workspace/Company/Tower/radardisplay/polarscanwidget.h`
+  Expose a small input API for frame snapshots and reset behavior instead of letting the widget invent its own state.
+- `D:/Workspace/Company/Tower/radardisplay/polarscanwidget.cpp`
+  Draw from shared frame data and align reset behavior with the display controller.
+- `D:/Workspace/Company/Tower/radardisplay/appconfig.h`
+  Add narrowly-scoped display/communication helper accessors only if they materially reduce repeated config logic.
+- `D:/Workspace/Company/Tower/radardisplay/appconfig.cpp`
+  Keep existing `QSettings` storage, but clarify default loading and runtime-only display state rules where needed.
+
+**Leave Alone Unless Blocked**
+- `D:/Workspace/Company/Tower/radardisplay/qcustomplot.cpp`
+  Third-party dependency; do not modify unless an integration bug leaves no alternative.
+- `D:/Workspace/Company/Tower/radardisplay/qcustomplot.h`
+  Third-party dependency; do not modify unless required for build compatibility.
+- `D:/Workspace/Company/Tower/radardisplay/GeneratedFiles/`
+  Generated by Qt tooling; never hand-edit.
+- `D:/Workspace/Company/Tower/radardisplay/debug/`
+  Build output; never hand-edit.
+- `D:/Workspace/Company/Tower/radardisplay/release/`
+  Build output; never hand-edit.
+- `D:/Workspace/Company/Tower/radardisplay/slotphase.cpp`
+  Newly added but unrelated to this stabilization plan.
+- `D:/Workspace/Company/Tower/radardisplay/slotphase.h`
+  Newly added but unrelated to this stabilization plan.
+- `D:/Workspace/Company/Tower/radardisplay/slotphase.ui`
+  Newly added but unrelated to this stabilization plan.
+
+## Decomposition Notes
+
+- `RadarCommunicationModule` should own socket lifecycle and raw packet delivery only. It must not become a parser or widget coordinator.
+- `RadarFrameAdapter` should own parsing and defaulting rules, but not any widget references or thread management.
+- `DisplayStateController` should own active view, reset intent, and selection bookkeeping, but not painting or UI strings.
+- `MainWindow` should orchestrate module connections, UI updates, and thread startup/shutdown. It should not keep growing parsing logic.
+- `PolarScanWidget` should become a consumer of shared frame state, not a parallel data owner.
+- Verification should combine Qt Test for pure logic and manual smoke checks for QWidget behavior.
+
+### Task 1: Baseline The Current App And Capture The Stabilization Target
+
+**Files:**
+- Create: `D:/Workspace/Company/Tower/radardisplay/docs/display-foundation-checklist.md`
+- Modify: `D:/Workspace/Company/Tower/radardisplay/docs/superpowers/plans/2026-03-20-radar-display-foundation-hardening.md`
+
+- [ ] **Step 1: Write the manual verification checklist**
+
+Create `docs/display-foundation-checklist.md` with the baseline checks:
+
+```md
+# Display Foundation Checklist
+
+## Communication
+- App starts even if UDP bind fails
+- Bind result is visible to the operator
+- Closing the app does not leave a worker thread running
+
+## Display
+- B-scan and P-scan can both be opened
+- Reset returns the active display to a known default view
+- The target table and active display come from the same frame source
+
+## Configuration
+- Startup uses deterministic default values
+- Display-only runtime changes do not unexpectedly persist across relaunch
+
+## Shutdown
+- App exits cleanly with no crash
+- No orphan window remains visible after exit
+```
+
+- [ ] **Step 2: Run the current application to record baseline gaps**
+
+Run:
+
+```powershell
+qmake TowerDisplay_01.pro
+mingw32-make -j4
+.\release\TowerDisplay_01.exe
+```
+
+Expected: the app launches, but at least these gaps remain visible or code-confirmed:
+- `MainWindow` still owns too much display coordination
+- UDP lifecycle and signal contract are not explicit enough for long-term safety
+- B/P display data is not driven from a shared frame model
+
+- [ ] **Step 3: Record the current known risks in the checklist**
+
+Add a section like this after the smoke run:
+
+```md
+## Known Baseline Risks
+- `RadarCommunicationModule` emits raw payloads without a parsed display-frame boundary
+- `MainWindow` mixes thread startup, UI state, and display refresh logic
+- `PolarScanWidget` is not yet fed from the same target snapshot model as B-scan
+```
+
+- [ ] **Step 4: Commit the baseline documentation**
+
+```bash
+git add docs/display-foundation-checklist.md docs/superpowers/plans/2026-03-20-radar-display-foundation-hardening.md
+git commit -m "docs: capture radar display stabilization baseline"
+```
+
+### Task 2: Harden The UDP Worker Contract And Thread Lifecycle
+
+**Files:**
+- Modify: `D:/Workspace/Company/Tower/radardisplay/radarcommunicationmodule.h`
+- Modify: `D:/Workspace/Company/Tower/radardisplay/radarcommunicationmodule.cpp`
+- Modify: `D:/Workspace/Company/Tower/radardisplay/mainwindow.h`
+- Modify: `D:/Workspace/Company/Tower/radardisplay/mainwindow.cpp`
+
+- [ ] **Step 1: Write the failing lifecycle checklist items**
+
+Add these items to `docs/display-foundation-checklist.md`:
+
+```md
+- Worker startup binds using configured IP and port
+- Worker emits a clear bind success/failure signal
+- Closing the main window stops the worker thread before process exit
+```
+
+- [ ] **Step 2: Build a compile-only skeleton for explicit lifecycle helpers**
+
+Planned signatures:
+
+```cpp
+// radarcommunicationmodule.h
+signals:
+    void sigBound(bool ok, const QString &message);
+    void sigRawDatagram(const QByteArray &datagram);
+
+public slots:
+    void slotStart();
+    void slotStop();
+
+private:
+    void closeSocket();
+```
+
+```cpp
+// mainwindow.h
+private:
+    void startRadarWorker();
+    void stopRadarWorker();
+```
+
+- [ ] **Step 3: Run a build to verify the skeleton compiles before behavior changes**
+
+Run:
+
+```powershell
+qmake TowerDisplay_01.pro
+mingw32-make -j4
+```
+
+Expected: build succeeds with the new declarations in place.
+
+- [ ] **Step 4: Implement the minimal safe lifecycle**
+
+Implementation direction:
+- allocate `QUdpSocket` inside `slotStart()`
+- guard `pSocket_` before close/delete
+- add `slotStop()` that disconnects and closes the socket
+- connect `QThread::finished` to cleanup as a backup, not the only teardown path
+- in `MainWindow::~MainWindow()`, call `stopRadarWorker()`, then `radarThread_.quit()`, then `radarThread_.wait()`
+
+- [ ] **Step 5: Smoke-test shutdown behavior**
+
+Run:
+
+```powershell
+.\release\TowerDisplay_01.exe
+```
+
+Expected:
+- app still opens
+- closing the main window exits cleanly
+- no crash occurs because `pSocket_` is null or already closed
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add radarcommunicationmodule.h radarcommunicationmodule.cpp mainwindow.h mainwindow.cpp docs/display-foundation-checklist.md
+git commit -m "fix: stabilize radar worker lifecycle"
+```
+
+### Task 3: Introduce A Shared Radar Frame Model And Adapter
+
+**Files:**
+- Create: `D:/Workspace/Company/Tower/radardisplay/radarframe.h`
+- Create: `D:/Workspace/Company/Tower/radardisplay/radarframeadapter.h`
+- Create: `D:/Workspace/Company/Tower/radardisplay/radarframeadapter.cpp`
+- Modify: `D:/Workspace/Company/Tower/radardisplay/TowerDisplay_01.pro`
+- Test: `D:/Workspace/Company/Tower/radardisplay/tests/radarframeadapter_test.cpp`
+- Test: `D:/Workspace/Company/Tower/radardisplay/tests/radarframeadapter_test.pro`
+
+- [ ] **Step 1: Write the failing frame-adapter test**
+
+Create `tests/radarframeadapter_test.cpp` with a minimal first case:
+
+```cpp
+void RadarFrameAdapterTest::returnsInvalidFrameForEmptyPayload()
+{
+    RadarFrameAdapter adapter;
+    const RadarFrame frame = adapter.buildFrame(QByteArray());
+
+    QVERIFY(!frame.isValid);
+    QCOMPARE(frame.targets.size(), 0);
+}
+```
+
+- [ ] **Step 2: Run the test to verify it fails**
+
+Run:
+
+```powershell
+Push-Location tests
+qmake radarframeadapter_test.pro
+mingw32-make -j4
+.\release\radarframeadapter_test.exe -txt
+Pop-Location
+```
+
+Expected: FAIL because `RadarFrame`, `RadarFrameAdapter`, or `buildFrame()` does not exist yet.
+
+- [ ] **Step 3: Add the smallest possible shared frame types**
+
+Planned contents for `radarframe.h`:
+
+```cpp
+struct RadarTargetSnapshot
+{
+    int id = -1;
+    float azimuthDeg = 0.0f;
+    float distanceM = 0.0f;
+    QString type;
+};
+
+struct RadarFrame
+{
+    bool isValid = false;
+    QString sourceMessage;
+    QVector<RadarTargetSnapshot> targets;
+};
+```
+
+- [ ] **Step 4: Implement the first adapter behavior**
+
+Planned API:
+
+```cpp
+class RadarFrameAdapter
+{
+public:
+    RadarFrame buildFrame(const QByteArray &datagram) const;
+};
+```
+
+First implementation rule set:
+- empty payload -> invalid frame
+- malformed payload -> invalid frame with a diagnostic message
+- parse only the minimum fields the current displays need
+- do not embed any QWidget dependency
+
+- [ ] **Step 5: Register the new application files**
+
+Add to `TowerDisplay_01.pro`:
+
+```pro
+SOURCES += \
+    radarframeadapter.cpp \
+    ...
+
+HEADERS += \
+    radarframe.h \
+    radarframeadapter.h \
+    ...
+```
+
+- [ ] **Step 6: Re-run the test and then the app build**
+
+Run:
+
+```powershell
+Push-Location tests
+.\release\radarframeadapter_test.exe -txt
+Pop-Location
+qmake TowerDisplay_01.pro
+mingw32-make -j4
+```
+
+Expected:
+- test passes
+- main application still builds
+
+- [ ] **Step 7: Commit**
+
+```bash
+git add radarframe.h radarframeadapter.h radarframeadapter.cpp TowerDisplay_01.pro tests/radarframeadapter_test.cpp tests/radarframeadapter_test.pro
+git commit -m "feat: add shared radar frame adapter"
+```
+
+### Task 4: Add A Focused Display-State Controller
+
+**Files:**
+- Create: `D:/Workspace/Company/Tower/radardisplay/displaystatecontroller.h`
+- Create: `D:/Workspace/Company/Tower/radardisplay/displaystatecontroller.cpp`
+- Modify: `D:/Workspace/Company/Tower/radardisplay/TowerDisplay_01.pro`
+- Test: `D:/Workspace/Company/Tower/radardisplay/tests/displaystatecontroller_test.cpp`
+- Test: `D:/Workspace/Company/Tower/radardisplay/tests/displaystatecontroller_test.pro`
+
+- [ ] **Step 1: Write the failing display-state test**
+
+Create `tests/displaystatecontroller_test.cpp` with:
+
+```cpp
+void DisplayStateControllerTest::switchesBetweenBAndPViews()
+{
+    DisplayStateController controller;
+
+    QCOMPARE(controller.activeView(), DisplayView::BScan);
+    controller.toggleActiveView();
+    QCOMPARE(controller.activeView(), DisplayView::PScan);
+}
+```
+
+- [ ] **Step 2: Run the test to verify it fails**
+
+Run:
+
+```powershell
+Push-Location tests
+qmake displaystatecontroller_test.pro
+mingw32-make -j4
+.\release\displaystatecontroller_test.exe -txt
+Pop-Location
+```
+
+Expected: FAIL because the controller types do not exist yet.
+
+- [ ] **Step 3: Implement the narrow controller API**
+
+Planned types:
+
+```cpp
+enum class DisplayView
+{
+    BScan,
+    PScan
+};
+
+class DisplayStateController
+{
+public:
+    DisplayView activeView() const;
+    void toggleActiveView();
+    void requestReset();
+    bool consumeResetRequest();
+    void setSelectedTargetId(int id);
+    int selectedTargetId() const;
+};
+```
+
+- [ ] **Step 4: Add one more test for reset semantics**
+
+Example:
+
+```cpp
+void DisplayStateControllerTest::resetRequestIsConsumedOnce()
+{
+    DisplayStateController controller;
+
+    controller.requestReset();
+    QVERIFY(controller.consumeResetRequest());
+    QVERIFY(!controller.consumeResetRequest());
+}
+```
+
+- [ ] **Step 5: Re-run the test and application build**
+
+Run:
+
+```powershell
+Push-Location tests
+.\release\displaystatecontroller_test.exe -txt
+Pop-Location
+qmake TowerDisplay_01.pro
+mingw32-make -j4
+```
+
+Expected:
+- test passes
+- app build still succeeds
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add displaystatecontroller.h displaystatecontroller.cpp TowerDisplay_01.pro tests/displaystatecontroller_test.cpp tests/displaystatecontroller_test.pro
+git commit -m "feat: add display state controller"
+```
+
+### Task 5: Route One Shared Frame Source Into Main Window, B-Scan, P-Scan, And The Target Table
+
+**Files:**
+- Modify: `D:/Workspace/Company/Tower/radardisplay/mainwindow.h`
+- Modify: `D:/Workspace/Company/Tower/radardisplay/mainwindow.cpp`
+- Modify: `D:/Workspace/Company/Tower/radardisplay/polarscanwidget.h`
+- Modify: `D:/Workspace/Company/Tower/radardisplay/polarscanwidget.cpp`
+
+- [ ] **Step 1: Add the failing checklist items for shared data flow**
+
+Add to `docs/display-foundation-checklist.md`:
+
+```md
+- B-scan, P-scan, and the target table refresh from the same `RadarFrame`
+- Switching views does not lose the currently selected target id
+- Reset acts on the active display only
+```
+
+- [ ] **Step 2: Add compile-only members to `MainWindow`**
+
+Planned additions:
+
+```cpp
+private:
+    RadarFrameAdapter frameAdapter_;
+    RadarFrame currentFrame_;
+    DisplayStateController displayState_;
+    QLabel *statusLabel_ = nullptr;
+
+    void handleRawDatagram(const QByteArray &datagram);
+    void applyFrameToViews(const RadarFrame &frame);
+    void refreshTargetTable(const RadarFrame &frame);
+    void resetActiveDisplay();
+```
+
+- [ ] **Step 3: Build to verify the integration skeleton compiles**
+
+Run:
+
+```powershell
+qmake TowerDisplay_01.pro
+mingw32-make -j4
+```
+
+Expected: build succeeds with the new members and method declarations.
+
+- [ ] **Step 4: Implement the shared refresh path**
+
+Implementation direction:
+- connect `sigRawDatagram` to `handleRawDatagram`
+- build `currentFrame_ = frameAdapter_.buildFrame(datagram)`
+- return early on invalid frames, but surface status
+- update B-scan axes/plots from `currentFrame_`
+- update `PolarScanWidget` through a method such as:
+
+```cpp
+void PolarScanWidget::setFrame(const RadarFrame &frame);
+```
+
+- [ ] **Step 5: Update the target table from the same frame**
+
+Planned table fill shape:
+
+```cpp
+void MainWindow::refreshTargetTable(const RadarFrame &frame)
+{
+    ui->mbtrackList->setRowCount(frame.targets.size());
+    for (int row = 0; row < frame.targets.size(); ++row) {
+        const RadarTargetSnapshot &target = frame.targets.at(row);
+        ui->mbtrackList->setItem(row, 0, new QTableWidgetItem(QString::number(target.id)));
+        ui->mbtrackList->setItem(row, 1, new QTableWidgetItem(QString::number(target.azimuthDeg, 'f', 1)));
+        ui->mbtrackList->setItem(row, 2, new QTableWidgetItem(QString::number(target.distanceM, 'f', 0)));
+        ui->mbtrackList->setItem(row, 3, new QTableWidgetItem(target.type));
+    }
+}
+```
+
+- [ ] **Step 6: Manual smoke-test the shared refresh behavior**
+
+Run:
+
+```powershell
+.\release\TowerDisplay_01.exe
+```
+
+Expected:
+- no crash on startup
+- target table still renders
+- B/P switching still works
+- new frame-handling code is now centralized instead of split across unrelated UI paths
+
+- [ ] **Step 7: Commit**
+
+```bash
+git add mainwindow.h mainwindow.cpp polarscanwidget.h polarscanwidget.cpp docs/display-foundation-checklist.md
+git commit -m "feat: route shared radar frame through displays"
+```
+
+### Task 6: Add Operator-Facing Status Feedback And Deterministic Reset Behavior
+
+**Files:**
+- Modify: `D:/Workspace/Company/Tower/radardisplay/mainwindow.ui`
+- Modify: `D:/Workspace/Company/Tower/radardisplay/mainwindow.h`
+- Modify: `D:/Workspace/Company/Tower/radardisplay/mainwindow.cpp`
+- Modify: `D:/Workspace/Company/Tower/radardisplay/polarscanwidget.h`
+- Modify: `D:/Workspace/Company/Tower/radardisplay/polarscanwidget.cpp`
+
+- [ ] **Step 1: Add the failing operator-feedback checklist items**
+
+Add:
+
+```md
+- Operator can see the active display mode
+- Operator can see communication bind success or failure
+- Reset returns B-scan and P-scan to documented default states
+```
+
+- [ ] **Step 2: Add the smallest possible status UI**
+
+Preferred approach: reuse Qt Widgets primitives instead of introducing a custom framework.
+
+Planned shape:
+
+```cpp
+statusLabel_ = new QLabel(this);
+ui->statusbar->addPermanentWidget(statusLabel_);
+```
+
+If `QMainWindow::statusBar()` is already available, use that instead of adding a new panel to the main form.
+
+- [ ] **Step 3: Implement status update helpers**
+
+Planned methods:
+
+```cpp
+void MainWindow::showStatus(const QString &text, bool isError)
+{
+    statusLabel_->setText(text);
+    statusLabel_->setStyleSheet(isError ? "color:#ff8080;" : "color:#c8ffc8;");
+}
+```
+
+Behavior:
+- bind success -> clear success message
+- bind failure -> visible warning, app remains usable
+- invalid frame -> visible non-blocking message
+- display switch -> status includes active view name
+
+- [ ] **Step 4: Make reset behavior explicit in both displays**
+
+Implementation direction:
+- `DisplayStateController::requestReset()` is called from reset actions
+- `MainWindow::resetActiveDisplay()` checks `activeView()`
+- B-scan reset restores configured axis range
+- `PolarScanWidget::resetView()` restores zoom and offset
+
+- [ ] **Step 5: Rebuild and manually verify**
+
+Run:
+
+```powershell
+qmake TowerDisplay_01.pro
+mingw32-make -j4
+.\release\TowerDisplay_01.exe
+```
+
+Expected:
+- operator can tell what the app is doing
+- bind failure is visible but non-fatal
+- reset behavior is consistent and predictable
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add mainwindow.ui mainwindow.h mainwindow.cpp polarscanwidget.h polarscanwidget.cpp docs/display-foundation-checklist.md
+git commit -m "feat: add operator status and deterministic reset"
+```
+
+### Task 7: Tighten Configuration Boundaries For Display And Communication Defaults
+
+**Files:**
+- Modify: `D:/Workspace/Company/Tower/radardisplay/appconfig.h`
+- Modify: `D:/Workspace/Company/Tower/radardisplay/appconfig.cpp`
+- Modify: `D:/Workspace/Company/Tower/radardisplay/mainwindow.cpp`
+
+- [ ] **Step 1: Add the failing checklist items for config determinism**
+
+Add:
+
+```md
+- Communication startup uses `AppConfig::UdpBindIP` and `AppConfig::UdpBindPort`
+- Display default ranges are applied on every launch
+- Runtime reset restores defaults without unexpectedly persisting temporary zoom/pan state
+```
+
+- [ ] **Step 2: Add a tiny helper boundary instead of a config-system rewrite**
+
+Planned helper shape:
+
+```cpp
+struct BScanRangeConfig
+{
+    int azimuthStart = 0;
+    int azimuthStop = 360;
+    int distanceStart = 0;
+    int distanceStop = 5000;
+};
+
+static BScanRangeConfig AppConfig::defaultBScanRange();
+```
+
+Use the helper only if it reduces repeated field-by-field access in `MainWindow`.
+
+- [ ] **Step 3: Align worker startup with stored communication settings**
+
+Implementation direction in `MainWindow::startRadarWorker()`:
+
+```cpp
+const QString ip = AppConfig::UdpBindIP;
+const quint16 port = static_cast<quint16>(AppConfig::UdpBindPort);
+```
+
+Do not leave startup using empty local variables.
+
+- [ ] **Step 4: Rebuild and manually verify startup/reset behavior**
+
+Run:
+
+```powershell
+qmake TowerDisplay_01.pro
+mingw32-make -j4
+.\release\TowerDisplay_01.exe
+```
+
+Expected:
+- UDP bind uses configured values
+- B-scan reset always returns to documented defaults
+- temporary display interaction state does not leak into persisted config unless explicitly intended
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add appconfig.h appconfig.cpp mainwindow.cpp docs/display-foundation-checklist.md
+git commit -m "fix: clarify display and communication defaults"
+```
+
+### Task 8: Final qmake Verification And Handoff
+
+**Files:**
+- Modify: `D:/Workspace/Company/Tower/radardisplay/docs/display-foundation-checklist.md`
+
+- [ ] **Step 1: Run the pure logic tests**
+
+Run:
+
+```powershell
+Push-Location tests
+.\release\radarframeadapter_test.exe -txt
+.\release\displaystatecontroller_test.exe -txt
+Pop-Location
+```
+
+Expected: all tests pass with `0 failed`.
+
+- [ ] **Step 2: Run the full application build**
+
+Run:
+
+```powershell
+qmake TowerDisplay_01.pro
+mingw32-make clean
+mingw32-make -j4
+```
+
+Expected: the application rebuilds cleanly with the new sources registered in the `.pro` file.
+
+- [ ] **Step 3: Run the final manual smoke pass**
+
+Use `docs/display-foundation-checklist.md` and verify:
+- communication state visible
+- B/P view switching works
+- reset behavior is deterministic
+- app exits cleanly
+
+- [ ] **Step 4: Record the verification evidence**
+
+Add a section to `docs/display-foundation-checklist.md` like:
+
+```md
+## Verification Record
+- `radarframeadapter_test.exe -txt`:
+- `displaystatecontroller_test.exe -txt`:
+- `mingw32-make -j4`:
+- Manual smoke run:
+```
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add docs/display-foundation-checklist.md
+git commit -m "docs: finalize radar display foundation verification"
+```
+
+## Notes For Execution
+
+- Keep the plan tightly scoped to display-foundation hardening. Do not expand into a full protocol parser rewrite or a UI redesign.
+- Preserve `Qt 5.12` compatibility and `qmake` as required by `AGENTS.md`.
+- Prefer `QLabel`/`QStatusBar` and other Qt-native widgets instead of introducing new UI infrastructure.
+- Keep new logic files small and focused. If a file starts to accumulate both parsing and display behavior, split it before continuing.
+- Do not hand-edit generated directories or build artifacts.
+- If live radar payload format is still uncertain, keep the adapter conservative and diagnostic-friendly rather than pretending to fully decode unsupported data.
+- If adding standalone tests is too costly in the current local toolchain, keep the helper classes pure and note the temporary manual-verification fallback in `docs/display-foundation-checklist.md`; do not skip verification entirely.
+
+## Review Handoff
+
+- Plan output path: `D:/Workspace/Company/Tower/radardisplay/docs/superpowers/plans/2026-03-20-radar-display-foundation-hardening.md`
+- Spec basis: user-approved next-step direction in this session, centered on shared frame flow, main-window responsibility reduction, config determinism, and operator-facing status feedback
+- Recommended execution mode: `superpowers:subagent-driven-development`
